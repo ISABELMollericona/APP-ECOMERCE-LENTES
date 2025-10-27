@@ -1,0 +1,197 @@
+INFORME TÉCNICO DEL SISTEMA ECOMMERCE DE LENTES
+=================================================
+
+1. INTRODUCCIÓN
+---------------
+Este informe técnico describe en detalle la arquitectura, el diseño de clases, la lógica del API y el funcionamiento de las llamadas AJAX del sistema de ecommerce de lentes. Se asume que la base de datos está implementada en Supabase, lo que aporta ventajas de escalabilidad, seguridad y facilidad de integración. El objetivo es proporcionar una visión integral para desarrolladores, administradores y futuros mantenedores del sistema.
+
+2. ARQUITECTURA DEL SISTEMA
+---------------------------
+El sistema sigue una arquitectura multicapa, separando claramente las responsabilidades entre el frontend, el backend y la base de datos. Esta separación facilita el mantenimiento, la escalabilidad y la evolución del sistema.
+
+- **Frontend (Cliente):**
+  - Desarrollado con HTML5, CSS3 (Bootstrap para estilos y responsividad) y JavaScript puro.
+  - Utiliza AJAX para interactuar de forma asíncrona con el backend, mejorando la experiencia de usuario al evitar recargas completas de página.
+  - Estructura modular, con componentes reutilizables y organización en carpetas (`components/`, `views/`, `css/`, `js/`).
+  - Implementa validaciones básicas y renderizado dinámico de productos, carrito, favoritos, etc.
+
+- **Backend (Servidor):**
+  - Desarrollado en PHP, organizado en módulos y clases orientadas a objetos (carpeta `MODELS/`).
+  - Expone endpoints RESTful en la carpeta `api/` para operaciones CRUD sobre productos, usuarios, pedidos, etc.
+  - Gestiona la lógica de negocio, validaciones avanzadas, control de sesiones y seguridad.
+  - Se comunica con Supabase mediante HTTP (cURL) o librerías PostgreSQL, gestionando tokens y autenticación.
+
+- **Base de Datos (Supabase):**
+  - PostgreSQL gestionado en la nube, con alta disponibilidad y escalabilidad.
+  - Tablas normalizadas para usuarios, productos, categorías, pedidos, inventario, imágenes, etc.
+  - Supabase Auth para autenticación y autorización basada en JWT.
+  - Políticas de seguridad (RLS) para proteger los datos y restringir el acceso según roles.
+
+- **Ventajas de la arquitectura:**
+  - Separación de responsabilidades (SoC)
+  - Escalabilidad horizontal y vertical
+  - Seguridad reforzada por Supabase
+  - Facilidad de integración con otros servicios (pagos, notificaciones, etc.)
+
+3. DISEÑO DE CLASES Y MODELOS
+-----------------------------
+El backend implementa un diseño orientado a objetos, donde cada clase representa una entidad o concepto del dominio. Las clases principales se encuentran en la carpeta `MODELS/` y siguen principios SOLID para facilitar la extensibilidad y el mantenimiento.
+
+- **Database:**
+  - Encapsula la conexión y operaciones CRUD con Supabase.
+  - Permite cambiar el motor de base de datos con mínimas modificaciones.
+  - Implementa métodos genéricos para consultas, inserciones, actualizaciones y borrados.
+
+- **Usuario:**
+  - Representa a los usuarios del sistema (clientes y administradores).
+  - Métodos para registro, login, recuperación de contraseña y gestión de perfil.
+  - Integración con Supabase Auth para autenticación segura.
+
+- **Producto:**
+  - Gestiona los productos, atributos (nombre, precio, stock, imágenes, etc.) y operaciones CRUD.
+  - Métodos para búsqueda, filtrado por categoría, gestión de imágenes y control de inventario.
+
+- **Pedido y PedidoItem:**
+  - Modelan los pedidos realizados por los usuarios y los ítems asociados a cada pedido.
+  - Métodos para crear pedidos, agregar/quitar ítems, calcular totales y actualizar estados.
+
+- **InventarioMovimiento:**
+  - Controla los movimientos de inventario (entradas, salidas, ajustes).
+  - Permite auditoría y trazabilidad de los cambios en el stock.
+
+- **Clases auxiliares:**
+  - `Categoria`, `Color`, `Material`, `TipoLente`, etc., para atributos y relaciones de productos.
+
+- **Ejemplo de clase (Producto):**
+
+```php
+class Producto {
+    public $id;
+    public $nombre;
+    public $precio;
+    public $stock;
+    public $imagenes;
+    // ...otros atributos
+
+    public function crear($datos) { /* Inserta producto en Supabase */ }
+    public function obtenerPorId($id) { /* Consulta producto en Supabase */ }
+    public function actualizar($id, $datos) { /* Actualiza producto */ }
+    public function eliminar($id) { /* Elimina producto */ }
+    public function buscar($filtros) { /* Búsqueda avanzada */ }
+}
+```
+
+- **Ventajas del diseño orientado a objetos:**
+  - Reutilización de código
+  - Facilidad para pruebas unitarias
+  - Extensibilidad para nuevas funcionalidades
+
+4. LÓGICA DEL API Y FLUJO DE DATOS
+----------------------------------
+El backend expone una API RESTful, donde cada endpoint corresponde a una entidad o acción específica. El flujo de datos sigue el patrón:
+
+1. El frontend realiza una petición AJAX al endpoint correspondiente.
+2. El endpoint recibe la petición, valida los datos y verifica la autenticación (token JWT de Supabase).
+3. Se ejecuta la lógica de negocio (por ejemplo, crear un pedido, actualizar stock, etc.).
+4. El backend interactúa con Supabase mediante HTTP (cURL) o librerías, enviando y recibiendo datos en formato JSON.
+5. Se retorna una respuesta JSON al frontend, que la procesa y actualiza la interfaz de usuario.
+
+- **Ejemplo de endpoints:**
+  - `GET /api/products.php` → Lista productos (con filtros, paginación, etc.)
+  - `POST /api/products.php` → Crea un nuevo producto
+  - `PUT /api/products.php?id=1` → Actualiza un producto existente
+  - `DELETE /api/products.php?id=1` → Elimina un producto
+  - `POST /api/pedidos.php` → Crea un pedido
+  - `GET /api/pedidos.php?usuario_id=5` → Lista pedidos de un usuario
+
+- **Ejemplo de integración con Supabase:**
+
+```php
+$url = 'https://<proyecto>.supabase.co/rest/v1/productos';
+$ch = curl_init($url);
+curl_setopt($ch, CURLOPT_HTTPHEADER, [
+    'apikey: <API_KEY>',
+    'Authorization: Bearer <JWT>',
+    'Content-Type: application/json'
+]);
+curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+// ...
+$response = curl_exec($ch);
+```
+
+- **Manejo de errores y validaciones:**
+  - Validación de datos en backend y frontend
+  - Manejo de errores HTTP y respuestas de Supabase
+  - Mensajes claros para el usuario y logs para auditoría
+
+5. FUNCIONAMIENTO DE LAS LLAMADAS AJAX
+--------------------------------------
+El frontend utiliza AJAX (fetch API) para interactuar con el backend de forma asíncrona. Esto permite cargar productos, agregar al carrito, gestionar favoritos y realizar pedidos sin recargar la página.
+
+- **Ventajas de AJAX:**
+  - Experiencia de usuario fluida y moderna
+  - Reducción de tiempos de espera y consumo de ancho de banda
+  - Actualización dinámica de la interfaz
+
+- **Ejemplo de llamada AJAX para obtener productos:**
+
+```js
+fetch('/api/products.php')
+  .then(response => response.json())
+  .then(data => {
+    // Renderizar productos en la página
+  })
+  .catch(error => {
+    // Manejo de errores
+  });
+```
+
+- **Envío de datos (agregar al carrito):**
+
+```js
+fetch('/agregar_carrito.php', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ producto_id: 123, cantidad: 1 })
+})
+.then(res => res.json())
+.then(data => {
+  // Actualizar UI del carrito
+})
+.catch(error => {
+  // Manejo de errores
+});
+```
+
+- **Manejo de sesiones y autenticación:**
+  - El frontend almacena el token JWT de Supabase tras el login.
+  - Cada petición protegida incluye el token en el header Authorization.
+  - El backend valida el token antes de procesar la solicitud.
+
+6. INTEGRACIÓN Y VENTAJAS DE SUPABASE
+-------------------------------------
+Supabase aporta una capa de servicios gestionados que simplifican el desarrollo y aumentan la seguridad y escalabilidad del sistema.
+
+- **Autenticación y autorización:**
+  - Supabase Auth gestiona el registro, login y recuperación de contraseñas.
+  - Soporte para OAuth, magic links y autenticación por correo/contraseña.
+  - Políticas de seguridad (RLS) para controlar el acceso a los datos.
+
+- **Base de datos y almacenamiento:**
+  - PostgreSQL escalable y seguro.
+  - Almacenamiento de archivos (imágenes de productos, comprobantes, etc.) mediante Supabase Storage.
+
+- **API RESTful y Realtime:**
+  - Endpoints automáticos para todas las tablas.
+  - Soporte para suscripciones en tiempo real (actualizaciones de stock, pedidos, etc.).
+
+- **Ventajas clave:**
+  - Reducción de tiempo de desarrollo
+  - Seguridad y cumplimiento de buenas prácticas
+  - Facilidad para escalar y mantener el sistema
+
+7. CONCLUSIÓN
+-------------
+El sistema ecommerce de lentes está diseñado para ser robusto, seguro y escalable. La arquitectura multicapa, el diseño orientado a objetos y la integración con Supabase permiten una experiencia de usuario moderna y eficiente, así como una base sólida para futuras ampliaciones. El uso intensivo de AJAX y la API RESTful garantizan una interacción fluida y dinámica, mientras que Supabase aporta seguridad, escalabilidad y facilidad de integración con otros servicios.
+
+Este informe proporciona una base técnica para comprender, mantener y evolucionar el sistema, facilitando la incorporación de nuevos desarrolladores y la toma de decisiones estratégicas para el crecimiento del proyecto.
